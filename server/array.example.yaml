@@ -1,0 +1,5 @@
+# Square array. North is +y, east is +x, before this heading offset.
+# 0.18 m is a starting size between the 15 cm and 20 cm options. Change it
+# when the array is built. The firmware does not measure this.
+spacing_m: 0.18
+heading_offset_deg: 0.0

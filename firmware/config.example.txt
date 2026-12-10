@@ -1,0 +1,42 @@
+# Copy this file to the SD card and rename the copy config.txt.
+# Put config.txt in the top of the card, not inside a folder.
+# The password is stored as plain text. Anyone with the card can read it.
+# Do not use a password you also use for anything important.
+
+device_id=bwr01
+ssid=
+password=
+wifi_country=GB
+ntp_server=pool.ntp.org
+ntp_resync_hours=6
+
+# Record for 60 seconds, then wait until 10 minutes have passed, then record again.
+record_seconds=60
+period_seconds=600
+
+# 16000 is the normal rate. 32000 records higher notes and fills the card faster.
+sample_rate_hz=16000
+
+# One weather reading per minute.
+sensor_period_seconds=60
+
+# standby turns the microphones off between recordings. always_on leaves them running.
+mic_power=standby
+
+# auto tries both BME280 addresses. Use 0x76 or 0x77 if you already know which one.
+bme_address=auto
+
+# Leave this as off. This version cannot upload anywhere.
+upload=off
+
+# Leave this at 0 unless a bring-up test says to try 1.
+input_sync_bypass=0
+
+# SD card speed in MHz. Lower it (try 10) if recordings show overruns.
+sd_spi_mhz=25
+
+# off is normal. wifi_scan is only for a power bank that switches itself off.
+keepalive=off
+
+# Side of the microphone square, in metres. The server uses its own copy of this number.
+array_spacing_m=0.18

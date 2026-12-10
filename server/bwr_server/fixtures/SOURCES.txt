@@ -1,0 +1,27 @@
+Recorded 2026-12-10 with a descriptive User-Agent. Real Open-Meteo responses. No API key.
+
+archive_bath.json
+  GET https://archive-api.open-meteo.com/v1/archive
+  latitude=51.38 longitude=-2.36 start_date=2026-12-01 end_date=2026-12-02
+  hourly=surface_pressure,pressure_msl,temperature_2m,relative_humidity_2m
+  timezone=UTC cell_selection=nearest
+  X-RateLimit-Cost: 1.0
+
+histfc_bath.json
+  GET https://historical-forecast-api.open-meteo.com/v1/forecast
+  same place and dates as archive_bath
+  X-RateLimit-Cost: 1.0
+
+forecast_bath.json
+  GET https://api.open-meteo.com/v1/forecast
+  latitude=51.38 longitude=-2.36 past_days=1 forecast_days=1
+  same hourly variables, timezone=UTC, cell_selection=nearest
+  X-RateLimit-Cost: 1.0
+
+archive_ring25_3days.json
+  GET https://archive-api.open-meteo.com/v1/archive
+  Bath (51.38, -2.36) plus the 24 ring points
+  start_date=2026-12-01 end_date=2026-12-03
+  X-RateLimit-Cost: 25.0 (25 locations, one HTTP response, a JSON list)
+
+Free-tier data: CC BY 4.0, non-commercial use only.

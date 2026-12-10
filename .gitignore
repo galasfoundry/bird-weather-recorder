@@ -1,0 +1,14 @@
+# A real config.txt holds the Wi-Fi password. Never commit it.
+config.txt
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+
+# Build products. CI rebuilds these.
+out/
+dashboard/demo/
+*.uf2
+*.elf
