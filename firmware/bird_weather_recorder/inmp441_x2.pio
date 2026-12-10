@@ -1,0 +1,54 @@
+; SPDX-License-Identifier: MIT
+; Four INMP441 microphones, one state machine.
+; All four share SCK and WS. DATA0 carries mics 0 and 1 (L/R).
+; DATA1 (DATA0+1) carries mics 2 and 3.
+;
+; side-set bit 0 = SCK, side-set bit 1 = WS (WS pin must be SCK+1).
+; 3 PIO cycles per SCK period: 1 low, 2 high.
+; 64 SCK periods per stereo frame. PIO clock = 64 * 3 * sample rate
+; (3.072 MHz at 16 kHz).
+;
+; Each half-frame is 32 SCK periods:
+;   period 0  - WS changes on the falling edge; the rising edge is discarded
+;               (it is the previous word's last clock; the mic delays the MSB
+;               by one SCK, which is the I2S convention).
+;   16 periods - `in pins, 2` on the rising edge (top 16 of the 24-bit word).
+;   15 periods - clocks only, while the mic tri-states after the LSB.
+; 1 + 16 + 15 = 32.
+;
+; `in pins, 2` shifts DATA1:DATA0 (LSB is the lower pin). Shift is left,
+; autopush at 32 bits: one FIFO word per slot, two words per frame.
+; Left slot (WS low) is mics 0 and 2. Right slot (WS high) is mics 1 and 3.
+;
+; NOT hardware-tested. Bring-up tests T1 and T2 in docs/BRINGUP.md.
+
+.program inmp441_x2
+.side_set 2
+.wrap_target
+; ---- left half: WS = 0 ----
+    set x, 15        side 0b00        ; falling edge, WS->0 (period 0, low)
+    nop              side 0b01 [1]    ; rising edge: discard (previous word LSB)
+lcap:
+    nop              side 0b00        ; low
+    in pins, 2       side 0b01        ; rising: sample DATA1:DATA0
+    jmp x--, lcap    side 0b01        ; (high, 2nd cycle)
+    set y, 13        side 0b00        ; idle period 17 low
+    nop              side 0b01 [1]    ; idle period 17 high
+lidle:
+    nop              side 0b00
+    nop              side 0b01
+    jmp y--, lidle   side 0b01
+; ---- right half: WS = 1 ----
+    set x, 15        side 0b10
+    nop              side 0b11 [1]
+rcap:
+    nop              side 0b10
+    in pins, 2       side 0b11
+    jmp x--, rcap    side 0b11
+    set y, 13        side 0b10
+    nop              side 0b11 [1]
+ridle:
+    nop              side 0b10
+    nop              side 0b11
+    jmp y--, ridle   side 0b11
+.wrap
