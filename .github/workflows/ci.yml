@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: No tokens and no live upload
+        run: python3 tools/check_secrets.py
+
+  firmware:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: arduino/setup-arduino-cli@v2.1.0
+      - name: Install the Pico core 6.5.0
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+          arduino-cli core update-index
+          arduino-cli core install rp2040:rp2040@6.5.0
+          arduino-cli lib install "Adafruit BME280 Library@2.3.0" "Adafruit BusIO@1.17.4" "Adafruit Unified Sensor@1.1.15"
+      - name: PIO header must match pioasm
+        run: |
+          PIOASM=$(echo "$HOME/.arduino15/packages/rp2040/tools/pqt-pioasm/"*/pioasm)
+          "$PIOASM" -o c-sdk firmware/bird_weather_recorder/inmp441_x2.pio firmware/bird_weather_recorder/inmp441_x2.pio.h
+          git diff --exit-code -- firmware/bird_weather_recorder/inmp441_x2.pio.h
+      - name: Host tests
+        run: firmware/tests/host/run_tests.sh
+      - name: Compile the Pico 2 W firmware
+        run: |
+          arduino-cli compile \
+            --fqbn rp2040:rp2040:rpipico2w:freq=150,wificountry=uk \
+            --output-dir out \
+            firmware/bird_weather_recorder
+          cd out
+          sha256sum *.uf2 *.elf > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: firmware-uf2
+          if-no-files-found: error
+          path: |
+            out/*.uf2
+            out/*.elf
+            out/*.map
+            out/SHA256SUMS.txt
+      - name: Attach the uf2 to a version release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3.0.5
+        with:
+          files: |
+            out/bird_weather_recorder.ino.uf2
+            out/SHA256SUMS.txt
+
+  server:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install and test
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "./server[dev]"
+          pytest server/tests
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "./server[dev]"
+      - name: Build the sample dashboard
+        run: python -m bwr_server demo --out dashboard/demo
+      - name: Dashboard checks
+        run: pytest server/tests/test_dashboard.py
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dashboard-demo
+          if-no-files-found: error
+          path: dashboard/demo
